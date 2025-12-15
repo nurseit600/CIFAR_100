@@ -5,8 +5,10 @@ import torch.nn as nn
 from torchvision import transforms
 from PIL import Image
 import uvicorn
+import streamlit as st
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
 
 class MiniAlexNet(nn.Module):
     def __init__(self):
@@ -34,13 +36,13 @@ class MiniAlexNet(nn.Module):
         x = self.classifier(x)
         return x
 
+
 model = MiniAlexNet().to(device)
 model.load_state_dict(torch.load("alexnet_cifar100.pth", map_location=device))
 model.eval()
 
-# ✅ Resize кошулду
 transform = transforms.Compose([
-    transforms.Resize((32, 32)),   # Бул маанилүү
+    transforms.Resize((32, 32)),
     transforms.ToTensor(),
     transforms.Normalize((0.5071, 0.4867, 0.4408),
                          (0.2675, 0.2565, 0.2761))
@@ -61,22 +63,46 @@ classes = [
 
 app = FastAPI(title="CIFAR-100 AlexNet API")
 
+
 def predict_image(image: Image.Image):
-    image = transform(image).unsqueeze(0).to(device)  # 1x3x32x32
+    image = transform(image).unsqueeze(0).to(device)
     with torch.no_grad():
         outputs = model(image)
         _, predicted = torch.max(outputs, 1)
     return classes[predicted.item()]
 
 
-@app.post("/predict")
-async def predict(file: UploadFile = File(...)):
-    try:
-        image = Image.open(file.file).convert("RGB")
-        label = predict_image(image)
-        return JSONResponse({"predicted_class": label})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=400)
+st.title('CIFAR100')
+st.text('Загрузите изображение, и модель попытается его распознать')
 
-if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+file = st.file_uploader('Загрузите любое изображение')
+if not file:
+    st.warning('Загрузи изображение')
+else:
+    st.image(file, caption='Загрузи изображение')
+    if st.button('Определить изображение'):
+        try:
+            image = Image.open(file).convert("RGB")
+
+            label = predict_image(image)
+
+            st.success(f"predicted_class: {label}")
+
+        except Exception as e:
+            st.error(f"Ката: {str(e)}")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
